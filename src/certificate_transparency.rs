@@ -5,8 +5,8 @@ use core::convert::TryInto;
 
 use nom::{
     bytes::streaming::take,
-    combinator::{complete, map_parser},
-    multi::{length_data, many0},
+    combinator::{all_consuming, complete, map_parser},
+    multi::{length_data, many1},
     number::streaming::{be_u16, be_u64, be_u8},
     IResult,
 };
@@ -89,7 +89,7 @@ pub fn parse_ct_signed_certificate_timestamp(
 ) -> IResult<&[u8], SignedCertificateTimestamp<'_>> {
     map_parser(
         length_data(be_u16),
-        parse_ct_signed_certificate_timestamp_content,
+        all_consuming(parse_ct_signed_certificate_timestamp_content),
     )(i)
 }
 
@@ -100,7 +100,7 @@ pub fn parse_ct_signed_certificate_timestamp_list(
     let (i, sct_len) = be_u16(i)?;
     let (i, sct_list) = map_parser(
         take(sct_len as usize),
-        many0(complete(parse_ct_signed_certificate_timestamp)),
+        all_consuming(many1(complete(parse_ct_signed_certificate_timestamp))),
     )(i)?;
     Ok((i, sct_list))
 }

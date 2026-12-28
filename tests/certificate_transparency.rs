@@ -27,6 +27,60 @@ mod certificate_transparency {
         0x45, 0x2d,
     ];
 
+    fn sct_content() -> Vec<u8> {
+        let mut content = vec![CtVersion::V1.0];
+        content.extend_from_slice(&[0x11; 32]);
+        content.extend_from_slice(&0x0102_0304_0506_0708u64.to_be_bytes());
+        content.extend_from_slice(&0u16.to_be_bytes());
+        content.extend_from_slice(&[4, 3]);
+        content.extend_from_slice(&4u16.to_be_bytes());
+        content.extend_from_slice(&[0xde, 0xad, 0xbe, 0xef]);
+        content
+    }
+
+    fn serialized_sct(content: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(&(content.len() as u16).to_be_bytes());
+        out.extend_from_slice(content);
+        out
+    }
+
+    fn sct_list_input(serialized: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(&(serialized.len() as u16).to_be_bytes());
+        out.extend_from_slice(serialized);
+        out
+    }
+
+    #[test]
+    fn reject_empty_sct_list() {
+        assert!(parse_ct_signed_certificate_timestamp_list(&[0x00, 0x00]).is_err());
+    }
+
+    #[test]
+    fn reject_malformed_first_sct() {
+        assert!(parse_ct_signed_certificate_timestamp_list(&[0x00, 0x01, 0x00]).is_err());
+    }
+
+    #[test]
+    fn reject_trailing_bytes_inside_sct_list() {
+        let mut input = SCT_LIST.to_vec();
+        input[1] = 0xf1;
+        input.push(0);
+        assert!(parse_ct_signed_certificate_timestamp_list(&input).is_err());
+    }
+
+    #[test]
+    fn reject_trailing_bytes_inside_sct_entry() {
+        let mut content = sct_content();
+        content.push(0);
+        let serialized = serialized_sct(&content);
+
+        assert!(parse_ct_signed_certificate_timestamp(&serialized).is_err());
+        let input = sct_list_input(&serialized);
+        assert!(parse_ct_signed_certificate_timestamp_list(&input).is_err());
+    }
+
     #[test]
     fn test_ct_parse_signed_certificate_timestamp_list() {
         let empty = &b""[..];
